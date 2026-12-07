@@ -3,20 +3,22 @@ package com.example.festnav;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Bundle;
+import android.text.TextUtils;
 import android.view.inputmethod.EditorInfo;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.TextView;
 import android.widget.Toast;
+
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.cardview.widget.CardView;
 
 public class Dashboard extends AppCompatActivity {
 
-    private TextView tvWelcome;
+    public static final String EXTRA_SEARCH_QUERY = "extra_search_query";
+
+    private TextView tvWelcomeDashboard, tvCardTitle1, tvCardDesc1;
     private EditText etSearchEvent;
-    private CardView cardEvent1, cardEvent2;
-    private Button btnKunjungiFavorit;
+    private Button btnKunjungiFavorit, btnJelajahiSekitar;
     private TextView navEvent, navPeta, navFavorit, navProfil;
 
     @Override
@@ -24,101 +26,78 @@ public class Dashboard extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_dashboard);
 
-        // Inisialisasi Views
-        tvWelcome = findViewById(R.id.tvWelcomeDashboard);
+        tvWelcomeDashboard = findViewById(R.id.tvWelcomeDashboard);
+        tvCardTitle1 = findViewById(R.id.tvCardTitle1);
+        tvCardDesc1 = findViewById(R.id.tvCardDesc1);
         etSearchEvent = findViewById(R.id.etSearchEvent);
-        cardEvent1 = findViewById(R.id.cardEvent1);
-        cardEvent2 = findViewById(R.id.cardEvent2);
         btnKunjungiFavorit = findViewById(R.id.btnKunjungiFavorit);
+        btnJelajahiSekitar = findViewById(R.id.btnJelajahiSekitar);
 
         navEvent = findViewById(R.id.navEvent);
         navPeta = findViewById(R.id.navPeta);
         navFavorit = findViewById(R.id.navFavorit);
         navProfil = findViewById(R.id.navProfil);
 
-        // 1. Ambil Display Name dari SharedPreferences secara otomatis saat user login/daftar
+        tampilkanSapaanUser();
+        setupAksiKonten();
+        setupNavigasiBawah();
+    }
+
+    private void tampilkanSapaanUser() {
         SharedPreferences prefs = getSharedPreferences("FestNavPrefs", MODE_PRIVATE);
-        String displayName = prefs.getString("display_name", "Pengguna");
-        if (tvWelcome != null) {
-            tvWelcome.setText("Selamat datang\n@" + displayName);
-        }
+        String nama = prefs.getString("nama", "");
+        String username = prefs.getString("username", "");
 
-        // 2. Fitur Pencarian Event (Search)
-        etSearchEvent.setOnEditorActionListener((v, actionId, event) -> {
-            if (actionId == EditorInfo.IME_ACTION_SEARCH || actionId == EditorInfo.IME_ACTION_DONE) {
-                prosesPencarian();
-                return true;
-            }
-            return false;
-        });
-
-        etSearchEvent.setOnKeyListener((v, keyCode, event) -> {
-            if ((event.getAction() == android.view.KeyEvent.ACTION_DOWN) && (keyCode == android.view.KeyEvent.KEYCODE_ENTER)) {
-                prosesPencarian();
-                return true;
-            }
-            return false;
-        });
-
-        // 3. Tombol "Kunjungi event favoritmu" -> Pindah ke Detail Event
-        if (btnKunjungiFavorit != null) {
-            btnKunjungiFavorit.setOnClickListener(v -> {
-                Intent intent = new Intent(Dashboard.this, DetailEvent.class);
-                startActivity(intent);
-            });
-        }
-
-        // 4. Navigasi 4 Tombol Bawah (Tombol Event diarahkan ke Event.class)
-        if (navEvent != null) {
-            navEvent.setOnClickListener(v -> {
-                Intent intent = new Intent(Dashboard.this, Event.class);
-                startActivity(intent);
-            });
-        }
-
-        if (navPeta != null) {
-            navPeta.setOnClickListener(v -> {
-                Intent intent = new Intent(Dashboard.this, Peta.class);
-                startActivity(intent);
-            });
-        }
-
-        // Tombol Favorit diarahkan ke Favorit1 sesuai permintaanmu
-        if (navFavorit != null) {
-            navFavorit.setOnClickListener(v -> {
-                Intent intent = new Intent(Dashboard.this, Favorit1.class);
-                startActivity(intent);
-            });
-        }
-
-        if (navProfil != null) {
-            navProfil.setOnClickListener(v -> {
-                Intent intent = new Intent(Dashboard.this, Profil.class);
-                startActivity(intent);
-            });
+        if (!TextUtils.isEmpty(nama)) {
+            tvWelcomeDashboard.setText("Selamat datang\n" + nama);
+        } else if (!TextUtils.isEmpty(username)) {
+            tvWelcomeDashboard.setText("Selamat datang\n@" + username);
+        } else {
+            tvWelcomeDashboard.setText("Selamat datang\nPengunjung");
         }
     }
 
-    // Logika Pencarian Event (Mendeteksi Dies Natalis Udayana atau memunculkan pop-up jika tidak ada)
-    private void prosesPencarian() {
-        String keyword = etSearchEvent.getText().toString().trim().toLowerCase();
+    private void setupAksiKonten() {
+        etSearchEvent.setOnEditorActionListener((v, actionId, event) -> {
+            if (actionId == EditorInfo.IME_ACTION_SEARCH || actionId == EditorInfo.IME_ACTION_DONE) {
+                String kataKunci = etSearchEvent.getText().toString().trim();
+                Intent intent = new Intent(Dashboard.this, Event.class);
+                intent.putExtra(EXTRA_SEARCH_QUERY, kataKunci);
+                startActivity(intent);
+                return true;
+            }
+            return false;
+        });
 
-        if (keyword.isEmpty()) {
-            cardEvent1.setVisibility(CardView.VISIBLE);
-            cardEvent2.setVisibility(CardView.VISIBLE);
-            return;
-        }
+        // Diarahkan ke Event sesuai kebutuhan alur map
+        btnKunjungiFavorit.setOnClickListener(v ->
+                startActivity(new Intent(Dashboard.this, Event.class))
+        );
 
-        // Jika mencari "dies natalis udayana"
-        if (keyword.contains("dies natalis udayana") || keyword.contains("udayana")) {
-            cardEvent1.setVisibility(CardView.VISIBLE);
-            cardEvent2.setVisibility(CardView.GONE);
-            Toast.makeText(this, "Menampilkan hasil untuk: Dies Natalis Udayana", Toast.LENGTH_SHORT).show();
-        } else {
-            // Jika data tidak ditemukan (misal mencari "konser"), munculkan pop-up
-            cardEvent1.setVisibility(CardView.GONE);
-            cardEvent2.setVisibility(CardView.GONE);
-            Toast.makeText(this, "Event tidak ditemukan!", Toast.LENGTH_LONG).show();
-        }
+        btnJelajahiSekitar.setOnClickListener(v ->
+                startActivity(new Intent(Dashboard.this, Peta.class))
+        );
+
+        tvCardTitle1.setOnClickListener(v ->
+                Toast.makeText(this, tvCardTitle1.getText().toString(), Toast.LENGTH_SHORT).show()
+        );
+    }
+
+    private void setupNavigasiBawah() {
+        navEvent.setOnClickListener(v ->
+                startActivity(new Intent(Dashboard.this, Event.class))
+        );
+
+        navPeta.setOnClickListener(v ->
+                startActivity(new Intent(Dashboard.this, Peta.class))
+        );
+
+        navFavorit.setOnClickListener(v ->
+                startActivity(new Intent(Dashboard.this, Favorit1.class))
+        );
+
+        navProfil.setOnClickListener(v ->
+                startActivity(new Intent(Dashboard.this, Profil.class))
+        );
     }
 }
